@@ -1,5 +1,9 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 
 #include "MazeSaveGame.h"
 
+UMazeSaveGame::UMazeSaveGame()
+{
+    // Everyone starts with Level 1 unlocked.
+    // The other levels unlock as the player completes each maze.
+    HighestUnlockedLevel = 1;
+}

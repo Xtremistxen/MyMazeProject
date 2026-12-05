@@ -20,7 +20,11 @@ public class MyMazeProject : ModuleRules
         "AIModule",
         "GameplayTasks",
         "NavigationSystem",
-        "Niagara"
+        "Niagara",
+        "UMG",
+        "Slate",
+        "SlateCore"
+
             }
         );
 
