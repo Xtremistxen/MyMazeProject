@@ -37,6 +37,16 @@ public:
     UFUNCTION(BlueprintPure, Category = "Progression")
     int32 GetHighestUnlockedLevel() const;
 
+    // Stores the player's volume settings between levels
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Audio Settings")
+    float MasterVolume = 1.0f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Audio Settings")
+    float MusicVolume = 1.0f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Audio Settings")
+    float SFXVolume = 1.0f;
+
 protected:
 
     // Everyone starts with Level 1 unlocked.
