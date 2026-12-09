@@ -16,6 +16,10 @@
 #include "NiagaraSystem.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
+#include "Engine/World.h"
+#include "Blueprint/UserWidget.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerController.h"
 
 
 AMazeCharacter::AMazeCharacter()
@@ -199,6 +203,7 @@ float AMazeCharacter::TakeDamage(
 
 void AMazeCharacter::Die()
 {
+    // Make sure the player only dies once
     if (bIsDead)
     {
         return;
@@ -206,24 +211,47 @@ void AMazeCharacter::Die()
 
     bIsDead = true;
 
-    // Stop movement and prevent further movement
+    // Stop the player from moving
     GetCharacterMovement()->StopMovementImmediately();
     GetCharacterMovement()->DisableMovement();
 
-    // Freeze player rotation
+    // Freeze the player's rotation
     bUseControllerRotationYaw = false;
     GetCharacterMovement()->bOrientRotationToMovement = false;
 
-    // Play the death animation once if assigned
+    UE_LOG(LogTemp, Warning, TEXT("Player has died!"));
+
+    // Play the death animation if we have one assigned
     if (DeathMontage && GetMesh())
     {
         if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
         {
-            AnimInstance->Montage_Play(DeathMontage);
+            const float MontageDuration =
+                AnimInstance->Montage_Play(DeathMontage);
+
+            if (MontageDuration > 0.0f)
+            {
+                // Wait until the death animation finishes
+                FOnMontageEnded DeathEndDelegate;
+
+                DeathEndDelegate.BindUObject(
+                    this,
+                    &AMazeCharacter::OnDeathMontageEnded
+                );
+
+                AnimInstance->Montage_SetEndDelegate(
+                    DeathEndDelegate,
+                    DeathMontage
+                );
+
+                return;
+            }
         }
     }
 
-    UE_LOG(LogTemp, Warning, TEXT("Player has died!"));
+    // If there is no working death animation,
+    // just show the Game Over screen right away
+    ShowGameOver();
 }
 
 // Activate the stun ability if it's off cooldown
@@ -389,6 +417,7 @@ void AMazeCharacter::ApplySpeedBoost(float SpeedMultiplier, float Duration)
         Duration);
 }
 
+
 void AMazeCharacter::ResetMovementSpeed()
 {
     // Bread wore off, so put our movement speed back
@@ -403,6 +432,150 @@ void AMazeCharacter::ResetMovementSpeed()
             OriginalWalkSpeed);
     }
 }
+
+
+// ===== Player HUD =====
+
+// Return the player's current health
+float AMazeCharacter::GetCurrentHealth() const
+{
+    return _currentHealth;
+}
+
+// Return the player's maximum health
+float AMazeCharacter::GetMaxHealth() const
+{
+    return maxHealth;
+}
+
+// Convert health into a percentage for our health bar
+float AMazeCharacter::GetHealthPercent() const
+{
+    // Avoid dividing by zero
+    if (maxHealth <= 0.0f)
+    {
+        return 0.0f;
+    }
+
+    return FMath::Clamp(
+        _currentHealth / maxHealth,
+        0.0f,
+        1.0f
+    );
+}
+
+// Check how much time is left on our stun cooldown
+float AMazeCharacter::GetStunCooldownRemaining() const
+{
+    if (!GetWorld() || StunCooldown <= 0.0f)
+    {
+        return 0.0f;
+    }
+
+    // See how much time has passed since we last used stun
+    const float CurrentTime = GetWorld()->GetTimeSeconds();
+    const float TimeSinceStun = CurrentTime - LastStunTime;
+
+    return FMath::Clamp(
+        StunCooldown - TimeSinceStun,
+        0.0f,
+        StunCooldown
+    );
+}
+
+// Fill the stun bar back up as the cooldown wears off
+float AMazeCharacter::GetStunCooldownPercent() const
+{
+    if (StunCooldown <= 0.0f)
+    {
+        return 1.0f;
+    }
+
+    return FMath::Clamp(
+        1.0f - (GetStunCooldownRemaining() / StunCooldown),
+        0.0f,
+        1.0f
+    );
+}
+
+// Make sure the player is alive and stun is ready
+bool AMazeCharacter::IsStunReady() const
+{
+    return !bIsDead && GetStunCooldownRemaining() <= 0.0f;
+}
+
+void AMazeCharacter::OnDeathMontageEnded(
+    UAnimMontage* Montage,
+    bool bInterrupted)
+{
+    // The death animation is done
+    if (bIsDead)
+    {
+        ShowGameOver();
+    }
+}
+
+void AMazeCharacter::ShowGameOver()
+{
+    // Don't open multiple Game Over menus
+    if (bGameOverShown)
+    {
+        return;
+    }
+
+    // Get the player's controller
+    APlayerController* PlayerController =
+        Cast<APlayerController>(GetController());
+
+    if (!PlayerController || !GameOverWidgetClass)
+    {
+        UE_LOG(
+            LogTemp,
+            Warning,
+            TEXT("Game Over widget or controller is missing!")
+        );
+
+        return;
+    }
+
+    // Create our Game Over widget
+    UUserWidget* GameOverWidget =
+        CreateWidget<UUserWidget>(
+            PlayerController,
+            GameOverWidgetClass
+        );
+
+    if (!GameOverWidget)
+    {
+        return;
+    }
+
+    bGameOverShown = true;
+
+    // Display the menu above the player's HUD
+    GameOverWidget->AddToViewport(20);
+
+    // Let the player use the mouse
+    PlayerController->SetShowMouseCursor(true);
+
+    // Switch controls over to the Game Over menu
+    FInputModeUIOnly InputMode;
+
+    InputMode.SetWidgetToFocus(
+        GameOverWidget->TakeWidget()
+    );
+
+    PlayerController->SetInputMode(InputMode);
+
+    // Freeze everything in the maze
+    UGameplayStatics::SetGamePaused(GetWorld(), true);
+
+    UE_LOG(LogTemp, Warning, TEXT("Game Over screen displayed!"));
+}
+
+
+
+   
 
 
 

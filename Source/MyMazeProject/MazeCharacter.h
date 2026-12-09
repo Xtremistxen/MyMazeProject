@@ -10,6 +10,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class UAnimMontage;
 class UNiagaraSystem;
+class UUserWidget;
 
 UCLASS()
 class MYMAZEPROJECT_API AMazeCharacter : public ACharacter
@@ -66,6 +67,36 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stun Ability")
     UNiagaraSystem* StunEffect = nullptr;
 
+    // ===== Player HUD =====
+
+// Get the player's current health
+    UFUNCTION(BlueprintPure, Category = "HUD")
+    float GetCurrentHealth() const;
+
+    // Get the player's maximum health
+    UFUNCTION(BlueprintPure, Category = "HUD")
+    float GetMaxHealth() const;
+
+    // Get health as a percentage for the HUD health bar
+    UFUNCTION(BlueprintPure, Category = "HUD")
+    float GetHealthPercent() const;
+
+    // Get how many seconds are left on the stun cooldown
+    UFUNCTION(BlueprintPure, Category = "HUD")
+    float GetStunCooldownRemaining() const;
+
+    // Show how much the stun ability has recharged
+    UFUNCTION(BlueprintPure, Category = "HUD")
+    float GetStunCooldownPercent() const;
+
+    // Check if the stun ability is ready to use
+    UFUNCTION(BlueprintPure, Category = "HUD")
+    bool IsStunReady() const;
+
+    // Game Over widget assigned through the player Blueprint
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
+    TSubclassOf<UUserWidget> GameOverWidgetClass;
+
 protected:
     virtual void BeginPlay() override;
 
@@ -81,6 +112,15 @@ protected:
 
     // Stop player movement and play the death animation
     void Die();
+
+    // Called when the death animation finishes
+    void OnDeathMontageEnded(UAnimMontage* Montage, bool bInterrupted);
+
+    // Displays the Game Over menu
+    void ShowGameOver();
+
+    // Keeps the Game Over menu from opening twice
+    bool bGameOverShown = false;
 
     // Activate the stun ability when the player presses Q
     void ActivateStun();
